@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Not All Perfect Fits Are Equal</title>
+  <link rel="stylesheet" href="assets/article.css">
+  <link rel="stylesheet" href="assets/visualization.css">
+  <script type="module" src="assets/visualization.mjs"></script>
+  <script type="module" src="assets/implicit-bias.mjs"></script>
+  <link rel="stylesheet" href="assets/double-descent.css">
+  <script type="module" src="assets/double-descent.mjs"></script>
+</head>
+<body>
+  <main>
+    <header class="article-opening">
+      <h1>Not All Perfect Fits Are Equal</h1>
+      <p>Would you trust a model that got every answer right? Think of connecting a row of dots. Each dot tells you where the line must pass. Between dots, it can wander. An exact fit can look convincing until you see what happens in those gaps.</p>
+      <p>A model’s training answers tell us how it fits the examples it has seen. We care about what it predicts next. When several models fit the training data perfectly, what determines which one generalizes better?</p>
+    </header>
+    <section aria-labelledby="visualization-title">
+      <h2 id="visualization-title">What happens between the dots?</h2>
+      <p class="article-prose">The dots come from a sine wave. The baseline is a polynomial through them. The alternative adds a wiggle that vanishes at each dot. Change the wiggle strength, then guess which curve stays closer to sine before you reveal it.</p>
+      <div class="controls">
+        <div>
+          <label for="alpha">Wiggle strength α</label>
+          <output id="alpha-value" for="alpha" aria-live="off">0.8</output>
+          <input id="alpha" type="range" min="-8" max="8" step="0.1" value="0.8">
+          <button type="button" id="reset-wiggle">Reset Wiggle</button>
+        </div>
+        <div>
+          <label for="count">Training points</label>
+          <output id="count-value" for="count" aria-live="off">6</output>
+          <input id="count" type="range" min="4" max="10" step="1" value="6">
+          <button type="button" id="reset-data">Reset Data</button>
+        </div>
+      </div>
+      <figure>
+        <ul class="legend" aria-label="Curve legend">
+          <li><span class="key points"></span>Training points</li>
+          <li><span class="key baseline"></span>Baseline p(x)</li>
+          <li><span class="key alternative"></span>Alternative f<sub>α</sub>(x)</li>
+          <li id="truth-key" hidden><span class="key truth"></span>True sin(x)</li>
+        </ul>
+        <svg id="chart" role="group" aria-labelledby="chart-title chart-description">
+          <title id="chart-title">Interpolating curves and training points</title>
+          <desc id="chart-description">Both curves pass through every training point.</desc>
+          <g id="chart-curves" aria-hidden="true"></g>
+          <g id="chart-points" role="group" aria-label="Adjust training observations"></g>
+        </svg>
+        <figcaption>Drag points vertically or focus them and press Up or Down. The axis rescales.</figcaption>
+      </figure>
+      <form id="challenge">
+        <fieldset>
+          <legend>Both models fit the training data perfectly. Which one do you think predicts unseen points better?</legend>
+          <div class="choices">
+            <label><input type="radio" name="prediction" id="predict-baseline" value="baseline" required> Baseline</label>
+            <label><input type="radio" name="prediction" id="predict-alternative" value="alternative" required> Alternative</label>
+          </div>
+          <button type="submit">Reveal the truth</button>
+        </fieldset>
+      </form>
+      <p id="challenge-result" role="status"></p>
+      <table>
+        <caption>Mean squared error</caption>
+        <thead><tr><th scope="col">Model</th><th scope="col">Training MSE</th><th scope="col" id="test-heading" hidden>Test MSE vs. sine</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Baseline</th><td id="baseline-train">—</td><td id="baseline-test" hidden>—</td></tr>
+          <tr><th scope="row">Alternative</th><td id="alternative-train">—</td><td id="alternative-test" hidden>—</td></tr>
+        </tbody>
+      </table>
+
+      <p id="test-explanation" hidden>Test error averages squared differences from sine on <span id="test-count">4,096</span> unseen inputs, even after you move the training dots.</p>
+      <noscript><p>Enable JavaScript to use the visualization.</p></noscript>
+    </section>
+    <div class="article-prose article-after">
+      <p>The curves agree at the dots and can disagree everywhere between them. We built both fits by hand to show what the observations leave open. A learning algorithm has to pick a fit before it sees the hidden curve.</p>
+      <p>Inductive bias is the set of assumptions or preferences that guides a learning algorithm toward some solutions rather than others. Where does that preference come from?</p>
+    </div>
+    <section class="gd-section" aria-labelledby="gd-title">
+      <h2 id="gd-title">Who chooses the solution?</h2>
+      <div class="article-prose">
+        <p>Give a linear model three weights and two examples. Each example fixes a sum. Raising the third weight and lowering both others by the same amount leaves both sums unchanged. That trade gives infinitely many perfect fits.</p>
+        <p>Gradient descent nudges weights to reduce prediction error. Train both runs. They see the same data and follow the same rules from different starting weights. Will they land on the same fit?</p>
+      </div>
+      <div class="gd-walk-header">
+        <p id="gd-progress">Step 1 of 5</p>
+        <button type="button" class="gd-secondary" id="gd-restart">Restart walkthrough</button>
+      </div>
+
+      <section class="gd-stage" id="gd-stage-1" aria-labelledby="gd-heading-1">
+        <h3 id="gd-heading-1" tabindex="-1">A Machine With Three Adjustable Knobs</h3>
+        <p>Each knob scales one input. Add the three contributions to predict.</p>
+        <fieldset class="gd-pick">
+          <legend>Choose a training example</legend>
+          <label><input type="radio" name="gd-example" id="gd-example-0" checked><span>Example 1 <strong>(1, 0, 1) → 1</strong></span></label>
+          <label><input type="radio" name="gd-example" id="gd-example-1"><span>Example 2 <strong>(0, 1, 1) → 1</strong></span></label>
+        </fieldset>
+      <figure class="gd-neuron-card">
+        <div class="gd-neuron-heading">
+          <h3>Single linear neuron</h3>
+          <span>Illustrative weights · no activation or bias term</span>
+        </div>
+        <div class="gd-neuron-layout">
+          <svg id="gd-neuron" viewBox="0 0 360 152" role="img" aria-labelledby="gd-neuron-title gd-neuron-description">
+            <title id="gd-neuron-title">Three inputs connected to one weighted sum</title>
+            <desc id="gd-neuron-description">Inspect an example to see its input values, current weights, and prediction.</desc>
+            <g aria-hidden="true">
+              <line id="gd-edge-0" x1="70" y1="26" x2="292" y2="76"/>
+              <line id="gd-edge-1" x1="70" y1="76" x2="292" y2="76"/>
+              <line id="gd-edge-2" x1="70" y1="126" x2="292" y2="76"/>
+              <text id="gd-edge-weight-0" class="gd-edge-weight" x="143" y="31">w₁</text>
+              <text id="gd-edge-weight-1" class="gd-edge-weight" x="143" y="67">w₂</text>
+              <text id="gd-edge-weight-2" class="gd-edge-weight" x="143" y="126">w₃</text>
+              <circle class="gd-input-node" cx="55" cy="26" r="17"/>
+              <circle class="gd-input-node" cx="55" cy="76" r="17"/>
+              <circle class="gd-input-node" cx="55" cy="126" r="17"/>
+              <text x="18" y="31">x₁</text><text x="18" y="81">x₂</text><text x="18" y="131">x₃</text>
+              <text id="gd-input-0" class="gd-node-number" x="55" y="26">1</text>
+              <text id="gd-input-1" class="gd-node-number" x="55" y="76">0</text>
+              <text id="gd-input-2" class="gd-node-number" x="55" y="126">1</text>
+              <circle class="gd-output-node" cx="311" cy="76" r="25"/>
+              <text class="gd-node-number" x="311" y="68">Σ</text>
+              <text id="gd-neuron-output" class="gd-node-number gd-node-output" x="311" y="87">—</text>
+              <text class="gd-node-number" x="311" y="120">ŷ</text>
+            </g>
+          </svg>
+          <div class="gd-computation">
+            <div class="gd-model-formula">ŷ = w₁x₁ + w₂x₂ + w₃x₃</div>
+            <div id="gd-sum-expression" class="gd-sum-expression">ŷ = w₁ + w₃</div>
+            <div id="gd-sum-values" class="gd-sum-values"></div>
+            <dl class="gd-prediction-pair">
+              <div><dt>Prediction</dt><dd id="gd-neuron-prediction">—</dd></div>
+              <div><dt>Target</dt><dd id="gd-neuron-target">1</dd></div>
+            </dl>
+          </div>
+        </div>
+        <figcaption>Thicker highlighted lines show larger contributions in absolute value.</figcaption>
+      </figure>
+      </section>
+
+      <section class="gd-stage" id="gd-stage-2" aria-labelledby="gd-heading-2" hidden>
+        <h3 id="gd-heading-2" tabindex="-1">The Data Cannot Choose a Winner</h3>
+        <div class="gd-demo">
+          <label for="gd-fit">Third weight w₃</label>
+          <output id="gd-fit-value" for="gd-fit">0.00</output>
+          <input id="gd-fit" type="range" min="0" max="1" step="0.01" value="0">
+          <div class="gd-actions">
+            <button type="button" class="gd-secondary" id="gd-fit-start">Try (1, 1, 0)</button>
+            <button type="button" class="gd-secondary" id="gd-fit-end">Try (0, 0, 1)</button>
+          </div>
+          <p>Weights <strong id="gd-fit-weights">(1.000, 1.000, 0.000)</strong></p>
+          <div class="gd-two">
+            <p>(1, 0, 1) → <strong id="gd-fit-prediction-0">1</strong> <span>Target 1 · squared error <b id="gd-fit-error-0">0</b></span></p>
+            <p>(0, 1, 1) → <strong id="gd-fit-prediction-1">1</strong> <span>Target 1 · squared error <b id="gd-fit-error-1">0</b></span></p>
+          </div>
+        </div>
+        <p class="gd-takeaway">Every position shown fits both examples exactly.</p>
+      </section>
+
+      <section class="gd-stage" id="gd-stage-3" aria-labelledby="gd-heading-3" hidden>
+        <h3 id="gd-heading-3" tabindex="-1">How Does Gradient Descent Choose?</h3>
+        <div class="gd-two gd-runs">
+          <div class="gd-run-a">
+            <h4>Run A</h4><span>Starts at (0, 0, 0)</span>
+            <p>Current weights <strong id="gd-weights-0"></strong></p>
+            <label for="gd-error-meter-0">Training mean squared error <b id="gd-mse-0"></b></label>
+            <progress id="gd-error-meter-0" value="1" max="1"></progress>
+          </div>
+          <div class="gd-run-b">
+            <h4>Run B</h4><span>Starts at (−1, −1, 1)</span>
+            <p>Current weights <strong id="gd-weights-1"></strong></p>
+            <label for="gd-error-meter-1">Training mean squared error <b id="gd-mse-1"></b></label>
+            <progress id="gd-error-meter-1" value="1" max="1"></progress>
+          </div>
+        </div>
+        <div class="gd-actions">
+          <button type="button" id="gd-train">Train</button>
+          <p id="gd-training-status" role="status"></p>
+        </div>
+        <details id="gd-training-details" class="gd-details">
+          <summary>Explore further</summary>
+          <div class="gd-controls">
+            <div>
+              <label for="gd-rate">Learning rate</label>
+              <select id="gd-rate">
+                <option value="0.2">0.2</option>
+                <option value="0.4" selected>0.4</option>
+                <option value="0.6">0.6</option>
+              </select>
+            </div>
+            <div class="gd-scrubber">
+              <label for="gd-step">Optimization step</label>
+              <output id="gd-step-value" for="gd-step" aria-live="off">0 / 64</output>
+              <input id="gd-step" type="range" min="0" max="64" step="1" value="0">
+            </div>
+          </div>
+          <p>Changing the learning rate resets both runs.</p>
+        </details>
+      </section>
+
+      <section class="gd-stage" id="gd-stage-4" aria-labelledby="gd-heading-4" hidden>
+        <h3 id="gd-heading-4" tabindex="-1">Two Possible Worlds</h3>
+        <p>Reveal two hypothetical rules that agree on the training examples. Does the same run win in both worlds?</p>
+        <fieldset class="gd-pick gd-world-pick">
+          <legend>Reveal a world</legend>
+          <label><input type="radio" id="gd-world-0" name="gd-world"> World A · minimum-norm rule</label>
+          <label><input type="radio" id="gd-world-1" name="gd-world"> World B · alternative rule</label>
+        </fieldset>
+        <p id="gd-world-result" class="gd-world-result" role="status"></p>
+        <div class="gd-reveal" id="gd-reveal" hidden>
+          <h4 id="gd-world-name"></h4>
+          <p>True coefficients <strong id="gd-world-coefficients"></strong></p>
+          <div class="gd-outcomes gd-scores">
+            <div class="gd-run-a" id="gd-score-0">
+              <h5>Run A <span id="gd-winner-0" hidden>Lower test error</span></h5>
+              <span>Test MSE</span><strong id="gd-test-mse-0"></strong>
+              <span>Training MSE <b id="gd-final-train-0"></b></span>
+              <span>Learned weights <b id="gd-final-weights-0"></b></span>
+            </div>
+            <div class="gd-run-b" id="gd-score-1">
+              <h5>Run B <span id="gd-winner-1" hidden>Lower test error</span></h5>
+              <span>Test MSE</span><strong id="gd-test-mse-1"></strong>
+              <span>Training MSE <b id="gd-final-train-1"></b></span>
+              <span>Learned weights <b id="gd-final-weights-1"></b></span>
+            </div>
+          </div>
+          <table class="gd-test-table">
+            <caption>Same unseen inputs in both worlds</caption>
+            <thead><tr><th scope="col">Input</th><th scope="col">Target</th><th class="gd-run-a" scope="col">Run A</th><th class="gd-run-b" scope="col">Run B</th></tr></thead>
+            <tbody id="gd-test-rows"></tbody>
+          </table>
+          <p>Test MSE averages squared errors over the four unseen inputs before rounding.</p>
+        </div>
+      </section>
+
+      <section class="gd-stage" id="gd-stage-5" aria-labelledby="gd-heading-5" hidden>
+        <h3 id="gd-heading-5" tabindex="-1">What Is Inductive Bias?</h3>
+        <details id="gd-math-details" class="gd-details">
+          <summary>Explore the mathematics</summary>
+          <p>At height 1 both examples fit. Horizontal position gives the prediction on (0, 0, 1).</p>
+          <figure class="gd-path-panel">
+            <h3>Optimization paths</h3>
+            <ul class="legend" aria-label="Run legend">
+              <li><span class="key baseline"></span>Run A · zero (0, 0, 0)</li>
+              <li><span class="key alternative"></span>Run B · nonzero (−1, −1, 1)</li>
+            </ul>
+            <svg id="gd-plot" role="img" aria-labelledby="gd-plot-title gd-plot-description">
+              <title id="gd-plot-title">Projected gradient-descent trajectories</title>
+              <desc id="gd-plot-description">Both runs are at their starting weights.</desc>
+            </svg>
+            </figure>
+          <div class="gd-constraints" aria-label="Constraints from the two training examples">
+            <span>Example 1 <b>w₁ + w₃ = 1</b></span>
+            <span>Example 2 <b>w₂ + w₃ = 1</b></span>
+            <span>Exact fits <b>(1 − t, 1 − t, t)</b></span>
+          </div>
+          <p>Each gradient update is perpendicular to (−1, −1, 1), the direction invisible to both examples.</p>
+        </details>
+      </section>
+      <nav class="gd-navigation" aria-label="Gradient descent walkthrough">
+        <button type="button" class="gd-secondary" id="gd-previous" disabled>Previous</button>
+        <button type="button" id="gd-next">Next</button>
+      </nav>
+    </section>
+    <div class="article-prose article-after">
+      <p>Training error cannot see that weight trade, so gradient descent leaves the starting component along that direction untouched. Starting from zero leaves none and selects the fit closest to zero, the minimum-Euclidean-norm solution in this linear least-squares problem.</p>
+      <p>The hypothetical worlds were chosen to match the runs’ limiting fits. Switching worlds leaves the models and training examples fixed. It changes the targets on four unseen inputs and reverses which run has lower error.</p>
+    </div>
+    <section class="dd-section" aria-labelledby="dd-title">
+      <h2 id="dd-title">The double descent surprise</h2>
+      <div class="article-prose">
+        <p>Extra capacity can first uncover signal, then start fitting noise. The classical picture has test error turning upward. Double descent asks what happens if we keep going. <a href="#ref-belkin">[1]</a></p>
+        <p>In repeated Gaussian regression trials, we trained on 40 examples and exposed 5 to 120 features. Move from 15 toward 40 on the slider. What happens to test error as training error vanishes?</p>
+      </div>
+      <p id="dd-loading" role="status">Loading validated simulation results…</p>
+      <div id="dd-interactive" class="dd-interactive" hidden>
+        <nav class="dd-stages" aria-label="Jump to a double descent stage">
+          <button type="button" id="dd-stage-a">Too few features</button>
+          <button type="button" id="dd-stage-b">Interpolation threshold</button>
+          <button type="button" id="dd-stage-c">Beyond interpolation</button>
+          <button type="button" id="dd-stage-d">Farther beyond</button>
+        </nav>
+        <div class="dd-controls">
+          <div>
+            <label for="dd-count">Model features</label>
+            <output id="dd-count-value" for="dd-count" aria-live="off"></output>
+            <input id="dd-count" type="range" min="0" max="28" step="1" value="4">
+          </div>
+          <div>
+            <label for="dd-noise">Observation noise</label>
+            <select id="dd-noise">
+              <option value="0.15">Low · SD 0.15</option>
+              <option value="0.7">Moderate · SD 0.70</option>
+            </select>
+          </div>
+          <div class="dd-options">
+            <label><input id="dd-full-toggle" type="checkbox"> Show full curve</label>
+            <label><input id="dd-mean-toggle" type="checkbox"> Show mean test MSE</label>
+          </div>
+        </div>
+        <div id="dd-threshold-insight" class="dd-threshold-insight" hidden>
+          <p class="dd-threshold-lead"><strong>The model can now fit the training data almost perfectly—yet its test error is at its worst.</strong></p>
+          <p id="dd-threshold-values"></p>
+        </div>
+        <figure class="dd-chart-shell">
+          <ul class="legend dd-legend" aria-label="Chart legend">
+            <li><span class="dd-key"></span>Median test MSE</li>
+            <li><span class="dd-key dd-key-band"></span>Middle 50% of test errors</li>
+            <li><span class="dd-key dd-key-train"></span>Median training MSE</li>
+            <li id="dd-mean-key" hidden><span class="dd-key dd-key-mean"></span>Mean test MSE</li>
+          </ul>
+          <svg id="dd-chart" class="dd-chart" role="img" aria-labelledby="dd-chart-title dd-chart-description">
+            <title id="dd-chart-title">Test and training MSE versus the number of features</title>
+            <desc id="dd-chart-description">Two logarithmic panels share a feature-count axis. The interpolation threshold is 40 features.</desc>
+            <g id="dd-graph" aria-hidden="true"></g>
+          </svg>
+          <figcaption>Dots are measurements. Training MSE below 10⁻⁸ appears at the marked floor.</figcaption>
+        </figure>
+
+        <div class="dd-readout">
+          <div id="dd-note" class="dd-note dd-threshold-note">
+            <h3 id="dd-regime"></h3>
+            <p id="dd-relationship"></p>
+            <p><strong>Measured:</strong> <span id="dd-observed"></span></p>
+            <p><strong>Why it can happen:</strong> <span id="dd-mechanism"></span></p>
+          </div>
+          <dl class="dd-metrics" aria-label="Selected simulation statistics">
+            <div><dt>Median training MSE</dt><dd id="dd-train"></dd></div>
+            <div><dt>Median test MSE</dt><dd id="dd-median"></dd></div>
+            <div><dt>Test MSE · middle 50%</dt><dd id="dd-interval"></dd></div>
+            <div id="dd-mean-stat" hidden><dt>Mean test MSE</dt><dd id="dd-mean-value"></dd></div>
+          </dl>
+        </div>
+        <p id="dd-tail-note" hidden></p>
+        <details>
+          <summary>Selected statistics and simulation setup</summary>
+          <p id="dd-raw" class="dd-raw"></p>
+          <p>Each condition uses 128 trials and 512 noisy test observations per trial.</p>
+        </details>
+        <details id="dd-null-details">
+          <summary>What does inductive bias have to do with this?</summary>
+          <p>The pseudoinverse selects the smallest weight norm. Adding a null-space component preserves the training predictions.</p>
+          <p>Compare two fits, as in <a href="#gd-title">Experiment 2</a>.</p>
+          <p id="dd-null-setup"></p>
+          <table class="dd-null-table">
+            <caption>Measured comparison on one dataset</caption>
+            <thead><tr><th scope="col">Fit</th><th scope="col">Weight norm</th><th scope="col">Training MSE</th></tr></thead>
+            <tbody>
+              <tr id="dd-null-min-row"><th scope="row"><label><input id="dd-null-min" name="dd-null-fit" type="radio" checked> Minimum norm</label></th><td id="dd-null-min-norm"></td><td id="dd-null-min-train"></td></tr>
+              <tr id="dd-null-alt-row"><th scope="row"><label><input id="dd-null-alt" name="dd-null-fit" type="radio"> With a unit null-space component</label></th><td id="dd-null-alt-norm"></td><td id="dd-null-alt-train"></td></tr>
+            </tbody>
+          </table>
+          <p id="dd-null-selection" role="status"></p>
+          <p id="dd-null-difference"></p>
+        </details>
+      </div>
+      <noscript><p>Enable JavaScript to explore the double descent results.</p></noscript>
+    </section>
+    <div class="article-prose article-after">
+      <p>Before interpolation, adding features initially uncovers signal. The teacher has exactly 15 informative features, so the 15-feature model sees all of them. Near 40 features, fitting every noisy answer can amplify small disturbances into large prediction errors. <a href="#ref-hastie">[2]</a></p>
+      <p>At noise SD 0.15, median test mean squared error (MSE) rose from about 0.036 at 15 features to 2.48 at 40, then fell to 0.31 at 46. It climbed again to 0.70 at 120. At noise SD 0.70, the peak reached 54.1 and the median fell to 1.39 at 120. Neither largest model beat its own smaller fit at 15 features.</p>
+      <p>Beyond interpolation, extra features can ease noise amplification. Minimum norm chooses among infinitely many fits, while the curve depends on how that rule interacts with the model, feature distribution, signal, and noise. Deep networks have shown double descent in separate experiments. The evidence here comes from linear regression. <a href="#ref-hastie">[2]</a> <a href="#ref-nakkiran">[3]</a></p>
+    </div>
+    <section class="article-prose article-conclusion" aria-labelledby="conclusion-title">
+      <h2 id="conclusion-title">A preference worth checking</h2>
+      <p>Limited observations leave choices open. The sine curves exposed those choices, the training runs showed how a preference settles them, and double descent showed that adding choices can help. What matters is whether the preference matches the world we haven’t seen.</p>
+      <p>A perfect fit is an answer about the points we already know. Generalization is what happens between the dots.</p>
+    </section>
+    <section class="article-prose article-references" id="references" aria-labelledby="references-title">
+      <h2 id="references-title">References</h2>
+      <ol>
+        <li id="ref-belkin">Belkin et al. (2019). <a href="https://www.pnas.org/doi/10.1073/pnas.1903070116">Reconciling modern machine-learning practice and the classical bias–variance trade-off</a>.</li>
+        <li id="ref-hastie">Hastie et al. (2022). <a href="https://arxiv.org/abs/1903.08560">Surprises in high-dimensional ridgeless least squares interpolation</a>.</li>
+        <li id="ref-nakkiran">Nakkiran et al. (2020). <a href="https://arxiv.org/abs/1912.02292">Deep Double Descent: Where Bigger Models and More Data Hurt</a>.</li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>

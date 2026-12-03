@@ -1,0 +1,7 @@
+.article-opening, .article-prose { max-width: 68ch; }
+.article-opening p, .article-prose p { line-height: 1.65; }
+.article-opening p:first-of-type { font-size: clamp(1.08rem, 2.4vw, 1.28rem); }
+.article-after, .article-conclusion, .article-references { margin-block-start: clamp(1.5rem, 4vw, 2.6rem); }
+.article-references ol { padding-inline-start: 1.4rem; }
+.article-references li { margin-block: .5rem; overflow-wrap: anywhere; }
+.dd-threshold-insight .dd-threshold-lead { margin-top: 0; font-size: inherit; }
